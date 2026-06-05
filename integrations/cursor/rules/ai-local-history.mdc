@@ -1,0 +1,81 @@
+---
+description: AI 本地修改历史 checkpoint：通过 aihist auto 手动开关控制是否为非平凡 AI 修改记录本地-only 历史，不接管 P4。
+alwaysApply: true
+---
+
+# AI 本地修改历史规则
+
+Project_J 是 P4 工作区。AI 高频修改不应依赖 P4 submit/revert 来管理每轮历史；是否记录本地 checkpoint 由本机 `aihist auto` 开关控制。
+
+## 适用范围
+
+- 需要修改、删除、新增文件的实现任务。
+- 会运行 formatter、codegen、批量脚本等可能改文件的命令。
+- 多轮 AI 协作中需要把本轮变更和其它对话/工具区分开的任务。
+
+不适用于只读调查、Plan/设计讨论、单纯回答问题。`auto status` 为 off 时，也不自动 checkpoint，除非用户本轮明确要求使用 `aihist`。
+
+## 命令路径
+
+优先使用固定路径，避免依赖 PATH：
+
+```powershell
+C:\Users\Administrator\.aihist\bin\aihist.ps1
+```
+
+Python fallback：
+
+```powershell
+py C:\Users\Administrator\.aihist\bin\aihist.py
+```
+
+## 必须流程
+
+非平凡修改前先检查开关：
+
+```powershell
+C:\Users\Administrator\.aihist\bin\aihist.ps1 auto status --path <目标根目录>
+```
+
+只有 `auto: on`，或用户本轮明确要求启用 `aihist` 时，才执行下面的 checkpoint 流程。
+
+开始修改前：
+
+```powershell
+C:\Users\Administrator\.aihist\bin\aihist.ps1 begin "<任务名>" --path <目标根目录> --agent cursor
+```
+
+修改或删除已有文件前，先捕获基线：
+
+```powershell
+C:\Users\Administrator\.aihist\bin\aihist.ps1 mark <文件或目录> --path <目标根目录>
+```
+
+创建计划内新文件前，先标记为新文件：
+
+```powershell
+C:\Users\Administrator\.aihist\bin\aihist.ps1 mark --new <新文件> --path <目标根目录>
+```
+
+阶段性完成后：
+
+```powershell
+C:\Users\Administrator\.aihist\bin\aihist.ps1 save "<阶段摘要>" --path <目标根目录>
+```
+
+最终完成并验证后：
+
+```powershell
+C:\Users\Administrator\.aihist\bin\aihist.ps1 end "<最终摘要>" --path <目标根目录>
+```
+
+## 安全要求
+
+- 手动开启：`C:\Users\Administrator\.aihist\bin\aihist.ps1 auto on --path <目标根目录>`。
+- 手动关闭：`C:\Users\Administrator\.aihist\bin\aihist.ps1 auto off --path <目标根目录>`。
+- `aihist` 只负责本地历史，不执行任何 P4 open/edit/submit/revert。
+- 文件修改前必须 `mark`，这是“只保存 AI 改过文件”的前提。
+- 显式需要追踪被忽略文件时，用 `mark --include-ignored <文件>`。
+- 批量工具执行前，先 mark 预期会被改动的目录或文件。
+- 不确定标记范围时，先运行 `aihist status --path <目标根目录>` 检查本轮已捕获文件。
+- `restore` / `rollback` 报 conflict 时，不得自动加 `--force`，除非用户明确同意覆盖。

@@ -1,0 +1,4 @@
+interface:
+  display_name: "AI Local History"
+  short_description: "Use aihist for switch-controlled local AI edit checkpoints."
+  default_prompt: "Check aihist auto mode, then use begin/mark/save/end only when enabled or explicitly requested."
